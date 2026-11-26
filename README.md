@@ -8,13 +8,13 @@ starting from tumor BAM files.
 ASTRA is part of the Snakemake-based pipelines collection [solida-core](https://github.com/solida-core) 
 developed and manteined at [CRS4](https://www.crs4.it). 
 <p align="center">
-<img align="center" src="https://www.crs4.it/wp-content/uploads/2020/11/CRS4-1.jpg" width="200" height="80" alt="www.crs4.it"/>
+<img align="center" src="https://www.crs4.it/wp-content/uploads/2024/03/CRS4-logo-t.png" 
+ width="200" height="80" alt="www.crs4.it"/>
 </p>
 
 ## Authors
 
 * Rossano Atzeni ([@ratzeni](https://github.com/ratzeni))
-* Riccardo Berutti ([@berutti](https://github.com/berutti))
 
 ## Usage
 
