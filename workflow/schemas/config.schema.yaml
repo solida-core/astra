@@ -1,57 +1,93 @@
-$schema: "http://json-schema.org/draft-04/schema#"
-
-description: snakemake configuration file
-
+$schema: "http://json-schema.org/draft-07/schema#"
+title: "ASTRA workflow configuration schema"
+description: "Schema for validating the config.yaml used by the ASTRA Snakemake workflow"
 type: object
-
-properties:
-
-  samples:
-    type: string
-  units:
-    type: string
-  reheader:
-    type: string
-
-  paths:
-    type: object
-    properties:
-      workdir:
-        type: string
-      results_dir:
-        type: string
-
-    required:
-      - workdir
-      - results_dir
-
-  resources:
-    type: object
-    properties:
-      reference:
-        type: string
-      regions:
-        type: string
-
-  params:
-    type: object
-    deepVariant:
-      type: object
-      model_type:
-        type: string
-    vep:
-      type: object
-      resources:
-        type: string
-      reference_version:
-        type: string
-      cache_version:
-        type: string
+additionalProperties: false
 
 required:
   - samples
   - units
   - reheader
-  - paths
   - resources
   - params
+
+properties:
+
+  samples:
+    type: string
+    description: "Path to the samples TSV file"
+
+  units:
+    type: string
+    description: "Path to the units TSV file"
+
+  reheader:
+    type: string
+    description: "Path to the reheader TSV file"
+
+  resources:
+    type: object
+    additionalProperties: false
+    required:
+      - reference
+      - regions
+    properties:
+
+      reference:
+        type: string
+        description: "Path to the reference genome FASTA file"
+
+      regions:
+        type: string
+        description: "Path to the BED file containing target regions"
+
+  params:
+    type: object
+    additionalProperties: false
+    required:
+      - deepVariant
+      - vep
+    properties:
+
+      deepVariant:
+        type: object
+        additionalProperties: false
+        required:
+          - model_type
+        properties:
+
+          model_type:
+            type: string
+            enum:
+              - WGS
+              - WES
+              - PACBIO
+              - ONT_R104
+              - HYBRID_PACBIO_ILLUMINA
+            description: "DeepVariant model type"
+
+      vep:
+        type: object
+        additionalProperties: false
+        required:
+          - resources
+          - reference_version
+          - cache_version
+        properties:
+
+          resources:
+            type: string
+            description: "Path to the VEP resources directory"
+
+          reference_version:
+            type: string
+            enum:
+              - hg19
+              - hg38
+              - GRCh37
+              - GRCh38
+            description: "Genome assembly used by VEP"
+
+          cache_version:
+            type: string
+            description: "VEP cache release identifier"

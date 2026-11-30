@@ -13,9 +13,13 @@ SCRIPT_PATH=run.astra.sh
 # User can override install path: make install prefix=/path/to/env
 prefix ?=
 p ?=
-export prefix p
+w ?=
+c ?=
+P ?=
+s ?=
+export prefix p w c P s
 
-.PHONY: help check install update clean run dry-run rocrate rocrate-full
+.PHONY: help check install update clean run dry-run report rocrate rocrate-full
 
 # ------------------------------------------------------------
 # Help
@@ -28,18 +32,23 @@ help:
 	@echo "  make clean                    Remove environment"
 	@echo "  make run                      Execute the ASTRA pipeline"
 	@echo "  make dry-run                  Simulate workflow execution"
-	@echo "  make rocrate                  Generate RO-Crate metadata only"
-	@echo "  make rocrate-full             Generate complete RO-Crate"
+	@echo "  make report w=<run>           Generate Snakemake HTML report"
+	@echo "  make rocrate w=<run>          Generate RO-Crate metadata only"
+	@echo "  make rocrate-full w=<run>     Generate complete RO-Crate"
 	@echo ""
 	@echo "Run parameters:"
+	@echo '    w=<run>      Run name or directory'
+	@echo '    c=<config>   Config file'
+	@echo '    P=<profile>  Snakemake profile'
+	@echo '    s=<file>     Snakefile'
 	@echo '    p="params"   Extra Snakemake parameters'
 	@echo ""
 	@echo "Examples:"
 	@echo "    make install"
 	@echo "    make install prefix=/opt/envs/astra"
-	@echo '    make run p="--cores 16"'
-	@echo '    make run p="--profile profiles/drmaa"'
-	@echo "    make rocrate"
+	@echo '    make run w=test p="--cores 16"'
+	@echo '    make run w=test P=profiles/drmaa'
+	@echo "    make rocrate w=test"
 	@echo ""
 
 # ------------------------------------------------------------
@@ -101,18 +110,23 @@ update: check
 # Run ASTRA or generate a report
 # ------------------------------------------------------------
 run: EXTRA_PARAMS =
-dry-run: EXTRA_PARAMS = --dry-run --cores 1
+dry-run: EXTRA_PARAMS = --cores 1 --dry-run
+report: EXTRA_PARAMS = --cores 1 --report report.html
 rocrate: EXTRA_PARAMS = --cores 1 --reporter rocrate --report-rocrate-metadata-only
 rocrate-full: EXTRA_PARAMS = --cores 1 --reporter rocrate
 
-run dry-run rocrate rocrate-full: check
+run dry-run report rocrate rocrate-full: check
 	@set -e; \
-	[ -s "$(ENV_METADATA)" ] || { echo "ERROR: Run make install first."; exit 1; }; \
-	ENV_PREFIX=$$(cat "$(ENV_METADATA)"); \
-	[ -d "$$ENV_PREFIX/conda-meta" ] || { echo "ERROR: Conda environment not found: $$ENV_PREFIX"; exit 1; }; \
+	if [[ "$@" == report || "$@" == rocrate || "$@" == rocrate-full ]]; then \
+		[ -n "$$w" ] || { echo "ERROR: Specify w=<existing run>."; exit 1; }; \
+	fi; \
+	args=(); \
+	if [ -n "$$w" ]; then args+=(-w "$$w"); fi; \
+	if [ -n "$$c" ]; then args+=(-c "$$c"); fi; \
+	if [ -n "$$P" ]; then args+=(-P "$$P"); fi; \
+	if [ -n "$$s" ]; then args+=(-s "$$s"); fi; \
 	echo "Executing ASTRA target '$@'"; \
-	conda run --no-capture-output --prefix "$$ENV_PREFIX" \
-		bash "$(SCRIPT_PATH)" -p "$(EXTRA_PARAMS) $$p"
+	bash "$(SCRIPT_PATH)" "$${args[@]}" -p "$(EXTRA_PARAMS) $$p"
 
 # ------------------------------------------------------------
 # Clean/remove Conda environment
