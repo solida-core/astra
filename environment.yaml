@@ -6,7 +6,9 @@ channels:
   - nodefaults
 
 dependencies:
+  - conda=24.7.1
   - python=3.12
+  - drmaa=0.7.9
   - snakemake=8.25.5
   - snakedeploy=0.17.1
   - snakemake-executor-plugin-drmaa=0.1.5
