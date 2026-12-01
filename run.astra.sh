@@ -4,6 +4,9 @@
 # ====================================================
 set -euo pipefail
 
+# Prevent interference from user-installed Python packages
+export PYTHONNOUSERSITE=1
+
 PROJECT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 RUNS_DIR="$PROJECT_DIR/runs"
 ENV_NAME=astra

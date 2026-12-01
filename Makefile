@@ -5,6 +5,8 @@
 
 SHELL=/bin/bash
 
+export PYTHONNOUSERSITE=1
+
 ENV_NAME=astra
 ENV_FILE=environment.yaml
 ENV_METADATA=.astra_envpath
