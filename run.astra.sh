@@ -78,6 +78,7 @@ done
 # ------------------------------------------------------------
 # Parse extra parameters without eval; preserve quoted arguments
 # ------------------------------------------------------------
+# Empty arrays require guarded expansion with nounset on Bash 4.2.
 EXTRA_ARGS=()
 if [[ -n "$SM_PARAMETERS" ]]; then
     PARAM_FILE=$(mktemp)
@@ -91,13 +92,18 @@ try:
 except ValueError as exc:
     sys.exit(f"Invalid Snakemake parameters: {exc}")
 PY
-    mapfile -d '' -t EXTRA_ARGS < "$PARAM_FILE"
+    # Read NUL-delimited arguments (compatible with Bash 4.2).
+    while IFS= read -r -d '' arg; do
+        EXTRA_ARGS+=("$arg")
+    done < "$PARAM_FILE"
     rm -f -- "$PARAM_FILE"
     trap - EXIT
 fi
-EXTRA_ARGS+=("$@")
+if (($#)); then
+    EXTRA_ARGS+=("$@")
+fi
 REPORT_MODE=false
-for arg in "${EXTRA_ARGS[@]}"; do
+for arg in ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}; do
     case "$arg" in
         --report|--report=*|--reporter|--reporter=*) REPORT_MODE=true ;;
         -n|--dryrun|--dry-run) DRYRUN=true ;;
@@ -170,7 +176,7 @@ for key in samples units reheader; do
     TSV=$(run_path "$(config_value ".$key")")
     [[ -s "$TSV" ]] || die "Missing or empty $key file: $TSV"
 done
-# Match RiDE's path conventions: workflow.basedir for code resources,
+# Use workflow.basedir for code resources,
 # and fixed, run-relative directories for generated files.
 WORKFLOW_DIR=$(dirname -- "$SNAKEFILE_PATH")
 [[ -d "$WORKFLOW_DIR/envs" ]] || die "Workflow environments directory not found: $WORKFLOW_DIR/envs"
@@ -190,7 +196,7 @@ for dir in "$RUN_DIR_PATH" "$(dirname -- "$REFFILE")" "$(dirname -- "$BEDFILE")"
     [[ "$dir" != / ]] || die 'Refusing to bind the filesystem root; configure a dedicated resource or run directory'
     [[ ! "$dir" =~ [[:space:],:] ]] || die "Unsupported character in Apptainer bind path: $dir"
     duplicate=false
-    for existing in "${BIND_DIRS[@]}"; do
+    for existing in ${BIND_DIRS[@]+"${BIND_DIRS[@]}"}; do
         if [[ "$existing" == "$dir" ]]; then duplicate=true; break; fi
     done
     if ! $duplicate; then
@@ -224,7 +230,7 @@ printf 'Profile         : %s\n' "${PROFILE:-none}"
 printf 'Dry-run         : %s\n' "$DRYRUN"
 printf 'Report mode     : %s\n' "$REPORT_MODE"
 printf 'Apptainer binds : %s\n' "$APPTAINER_ARGS"
-printf 'Extra params    :'; if ((${#EXTRA_ARGS[@]})); then printf ' %q' "${EXTRA_ARGS[@]}"; else printf ' none'; fi
+printf 'Extra params    :'; if [[ ${EXTRA_ARGS[0]+set} ]]; then printf ' %q' ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}; else printf ' none'; fi
 printf '\n===============================================\n\n'
 
 cd -- "$RUN_DIR_PATH"
@@ -239,8 +245,8 @@ snakemake \
     --restart-times 1 \
     --latency-wait 120 \
     --jobname 'astra.{rulename}.{jobid}' \
-    "${PROFILE_ARGS[@]}" \
-    "${DRYRUN_ARGS[@]}" \
-    "${EXTRA_ARGS[@]}"
+    ${PROFILE_ARGS[@]+"${PROFILE_ARGS[@]}"} \
+    ${DRYRUN_ARGS[@]+"${DRYRUN_ARGS[@]}"} \
+    ${EXTRA_ARGS[@]+"${EXTRA_ARGS[@]}"}
 
 printf '\nASTRA command completed.\n'
