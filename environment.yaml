@@ -9,7 +9,9 @@ dependencies:
   - conda=24.7.1
   - python=3.12
   - drmaa=0.7.9
-  - snakemake=8.25.5
+  - snakemake=9.27.2
+  - snakemake-interface-common=1.23.0
+  - packaging=25.0
   - snakedeploy=0.17.1
   - snakemake-executor-plugin-drmaa=0.1.5
   - apptainer=1.5.4
@@ -23,4 +25,5 @@ dependencies:
   # RO-Crate support
   - pip
   - pip:
-      - snakemake-report-plugin-rocrate==0.1.0
+      - roc-validator==0.14.0
+      - snakemake-report-plugin-rocrate @ git+https://github.com/snakemake/snakemake-report-plugin-rocrate.git@acb1f54723d4e28e8aaf268f0b7f704b73c831e1
