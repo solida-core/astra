@@ -23,7 +23,6 @@ rule call_variants:
         conservative_cpu_count(reserve_cores=2, max_cores=99)
     resources:
         tmpdir = temp_path(),
-    localrule: True
     shell:
         "/opt/deepvariant/bin/run_deepvariant "
         "--model_type={params.type:q} "
