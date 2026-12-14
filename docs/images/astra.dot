@@ -1,0 +1,36 @@
+digraph ASTRA {
+  graph [rankdir=TB, bgcolor="white", pad="0.22", nodesep="0.33", ranksep="0.52",
+         splines=polyline, fontname="DejaVu Sans", fontsize=15,
+         label="ASTRA — rule-level dependencies", labelloc=t];
+  node [shape=box, style="rounded,filled", fontname="DejaVu Sans", fontsize=11,
+        color="#617383", fontcolor="#213547", penwidth=1.15, margin="0.14,0.10"];
+  edge [color="#728291", arrowsize=0.65, penwidth=1.2];
+  preprocessing [fillcolor="#dcecf6", label="preprocessing\nMerge and index BAM"];
+  BedToIntervalList [fillcolor="#f4e6cc", label="BedToIntervalList\nTarget intervals"];
+  CollectHsMetrics [fillcolor="#f4e6cc", label="CollectHsMetrics"];
+  call_variants [fillcolor="#e1e9fa", label="call_variants\nDeepVariant"];
+  vep2vcf [fillcolor="#e9e2f5", label="vep2vcf"];
+  vep2tsv [fillcolor="#e9e2f5", label="vep2tsv"];
+  delivery_bam [fillcolor="#d9efe5"];
+  delivery_calling [fillcolor="#d9efe5"];
+  delivery_annotation [fillcolor="#d9efe5"];
+  delivery_metrics [fillcolor="#d9efe5"];
+  all [fillcolor="#eff2f4", label="all\nWorkflow targets", penwidth=1.5];
+  {rank=same; preprocessing; BedToIntervalList}
+  {rank=same; call_variants; CollectHsMetrics}
+  {rank=same; delivery_bam; delivery_calling; delivery_annotation; delivery_metrics}
+  preprocessing -> call_variants;
+  preprocessing -> CollectHsMetrics;
+  BedToIntervalList -> CollectHsMetrics;
+  preprocessing -> delivery_bam;
+  call_variants -> vep2vcf;
+  call_variants -> vep2tsv;
+  call_variants -> delivery_calling;
+  vep2vcf -> delivery_annotation;
+  vep2tsv -> delivery_annotation;
+  CollectHsMetrics -> delivery_metrics;
+  {delivery_bam delivery_calling delivery_annotation delivery_metrics} -> all;
+  // Intermediate results explicitly requested by the default "all" target.
+  {preprocessing call_variants CollectHsMetrics vep2vcf vep2tsv} -> all
+    [style=dashed, color="#a6b0b9", penwidth=0.9, constraint=false];
+}
