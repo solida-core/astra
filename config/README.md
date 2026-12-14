@@ -1,137 +1,227 @@
-# Configuration File: `config/config.yaml`
+# ASTRA configuration
 
-The `config/config.yaml` file is the main configuration file for the Astra pipeline. 
-It contains several sections that define paths, resources, and parameters required for pipeline execution. 
-You can modify the values according to your project and computational environment.
+ASTRA uses a YAML configuration file and three tab-separated input tables.
+The files in this directory are illustrative templates: replace the example
+sample identifiers, BAM paths and reference resources with your own data
+before running the workflow.
 
-### 1. Samples, Units, and Reheader Files
+## 1. Configuration files
+
+| File | Purpose |
+| --- | --- |
+| [config.yaml](config.yaml) | Input table paths, reference resources and tool parameters. |
+| [samples.tsv](samples.tsv) | Samples to process and their associated sequencing units. |
+| [units.tsv](units.tsv) | Input BAM files and their sample/unit identifiers. |
+| [reheader.tsv](reheader.tsv) | Mapping from internal sample identifiers to client identifiers. |
+
+All four files are required for a standard ASTRA execution. The three TSV
+files must have the specified headers, actual tab separators and at least
+one data row. Do not insert inline comments into the TSV files.
+
+## 2. Main configuration: config.yaml
 
 ```yaml
 samples: config/samples.tsv
 units: config/units.tsv
 reheader: config/reheader.tsv
-```
 
-- `samples`: Path to the `samples.tsv` file, which defines the list of samples to be processed.
-- `units`: Path to the `units.tsv` file, which specifies the technical units associated with the samples.
-- `reheader`: Optional path to a `reheader.tsv` file, used to modify sample identifiers during processing.
-
-### 2. Paths
-
-```yaml
-paths:
-    workdir: "/path/to/workdir"
-    results_dir: "/path/to/results_dir"
-```
-
-- `workdir`: Directory where the pipeline will store intermediate files and logs. Ensure that there is sufficient disk space.
-- `results_dir`: Directory where final results will be saved after pipeline execution.
-
-### 3. Resources
-
-```yaml
 resources:
-    reference: "/path/to/reference/reference_genome.fasta"
-    regions: "/path/to/reference/regions.bed"
-```
+  reference: "/path/to/reference/reference_genome.fasta"
+  regions: "/path/to/reference/regions.bed"
 
-- `reference`: Path to the reference genome file in FASTA format. This will be used for alignment and variant calling.
-- `regions`: Path to a BED file specifying genomic regions of interest (optional). This file helps restrict analyses to specific regions of the genome.
-
-### 4. Parameters
-
-```yaml
 params:
   deepVariant:
-    model_type: "WES"  # options [WGS, WES, PACBIO, ONT_R104, HYBRID_PACBIO_ILLUMINA]
+    model_type: "WES"
+
   vep:
     resources: "/path/to/vep_resources"
-    reference_version: "hg19"  # options [hg19, hg38] or [GRCh37, GRCh38]
-    cache_version: "106"
+    reference_version: "hg19"
+    cache_version: "109"
 ```
 
-- `deepVariant.model_type`: Defines the model type for the DeepVariant tool. Choose from the following options:
-  - `WGS`: Whole genome sequencing
-  - `WES`: Whole exome sequencing
-  - `PACBIO`: PacBio sequencing
-  - `ONT_R104`: Oxford Nanopore R104 model
-  - `HYBRID_PACBIO_ILLUMINA`: Hybrid PacBio and Illumina sequencing
-- `vep.resources`: Path to the resources required for the Variant Effect Predictor (VEP).
-- `vep.reference_version`: Specifies the reference genome version for VEP. Options include `hg19`, `hg38`, `GRCh37`, and `GRCh38`.
-- `vep.cache_version`: Defines the VEP cache version. Make sure it matches the version of the resources.
+The configuration is validated against
+[config.schema.yaml](../workflow/schemas/config.schema.yaml).
+All keys shown above are required by the current schema.
 
-# Sample Files
+### Input table paths
 
-The Astra pipeline requires two essential files for defining sample-related information: `config/samples.tsv` and `config/units.tsv`.
+- `samples`: path to the sample table.
+- `units`: path to the sequencing-unit table.
+- `reheader`: path to the identifier mapping table.
 
-## Units File: `config/units.tsv`
+Use paths relative to the **run directory**, such as `config/samples.tsv`,
+or absolute paths to external files. Files referenced through external
+absolute paths are not automatically copied into the archived configuration.
 
-In the `units.tsv` file, each row represents a **unit** for a given sample. A **unit** typically corresponds to a specific sequencing run or file associated with the sample, and it contains paths to the relevant BAM, BAI, and MD5 checksum files. This file is essential for linking the raw sequencing data with the samples defined in `samples.tsv`.
+### Reference resources
 
-The file contains 3 tab-separated columns:
+| Parameter | Description |
+| --- | --- |
+| `resources.reference` | Reference genome in FASTA format. Use a reference compatible with the input BAMs, with its FASTA index (`.fai`) and sequence dictionary (`.dict`) available. |
+| `resources.regions` | BED file containing the genomic target intervals. Required for variant calling and hybrid-selection metrics. |
+| `params.vep.resources` | Directory containing the local VEP cache and associated resources. |
 
-- `sample`: The generic sample name. This name will also be listed in the `samples.tsv` file. A sample can appear multiple times in the `units.tsv` file if it has multiple units associated with it (e.g., different sequencing runs or lanes).
-- `unit`: A unique identifier for the unit. The `unit` is composed of three parts:
-  - `flowcell_id`: An identifier for the flowcell or sequencing instrument.
-  - `lane`: The lane ID for the specific sequencing run. If the BAM file comes from multiple lanes or if the lane is unknown, the lane parameter can be set to `L000`.
-  - `sample_id`: The same sample ID as in the `sample` column.
-- `bam`: The absolute path to the BAM file for this unit. This is the aligned sequence data.
+Use absolute paths to external reference resources. The chromosome names
+and assembly must be consistent across the BAMs, reference FASTA, target
+BED and VEP cache.
 
-### Example of `units.tsv`:
-```tsv
-sample        unit                           bam_path
-SampleA       Flowcell1.L001.SampleA       /abs_path/to/data/Flowcell1.L001.SampleA.bam
-SampleB       Flowcell2.L002.SampleB       /abs_path/to/data/Flowcell2.L002.SampleB.bam
-SampleA       Flowcell3.L000.SampleA       /abs_path/to/data/Flowcell3.L000.SampleA.bam  # Unknown or multiple lanes
-SampleC       Flowcell4.L001.SampleC       /abs_path/to/data/Flowcell4.L001.SampleC.bam
-```
+### DeepVariant
 
-- **SampleA** has two units: one from lane `L001` and another from lane `L000`, where `L000` indicates that the lane is unknown or that the BAM file is from multiple lanes.
+Set `params.deepVariant.model_type` according to the sequencing technology.
+The current configuration schema accepts the following models:
 
-## Samples File: `config/samples.tsv`
+| Model | Sequencing data |
+| --- | --- |
+| `WGS` | Whole-genome sequencing. |
+| `WES` | Whole-exome sequencing (default example). |
+| `PACBIO` | PacBio sequencing. |
+| `ONT_R104` | Oxford Nanopore R10.4 sequencing. |
+| `HYBRID_PACBIO_ILLUMINA` | Combined PacBio and Illumina sequencing. |
 
+Select a model supported by the DeepVariant container used in the workflow.
+The BED and hybrid-selection metrics steps remain part of the current
+workflow, even when a different calling model is selected.
 
-In the `config/samples.tsv` file, each row contains information for a single **sample**, including a list of all associated units. 
+### Variant annotation (VEP)
 
-The file has 2 tab-separated columns:
+- `params.vep.reference_version`: assembly used for annotation. Accepted
+  values are `hg19`, `hg38`, `GRCh37` and `GRCh38`. ASTRA maps
+  `hg19` to `GRCh37` and `hg38` to `GRCh38`.
+- `params.vep.cache_version`: VEP cache release identifier, expressed
+  as a quoted string. The current [VEP environment](../workflow/envs/vep.yaml)
+  installs Ensembl VEP 109.3; use the corresponding release 109 cache.
 
-* **`sample`**: The generic sample name. This should match the name listed in the `units.tsv` file.
-* **`units`**: A comma-separated list of units (the unit names reported in the `units.tsv` file) associated with the given sample.
+VEP runs offline with the specified local cache. Update the cache release
+and the VEP environment together if changing the annotation software.
 
-### Example of `samples.tsv`:
-```tsv
-sample        units
-SampleA       Flowcell1.L001.SampleA,Flowcell3.L000.SampleA
-SampleB       Flowcell2.L002.SampleB
-SampleC       Flowcell4.L001.SampleC
-```
+## 3. Samples table: samples.tsv
 
-In the example:
-- **SampleA** has two units associated with it, `Flowcell1.L001.SampleA` and `Flowcell3.L000.SampleA`.
-- **SampleB** has one unit, `Flowcell2.L002.SampleB`.
-- **SampleC** has one unit, `Flowcell4.L001.SampleC`.
+Each row identifies one biological sample. A sample may be associated with
+one or more technical sequencing units.
 
-This structure ensures that each sample is linked to its respective units, which can come from different sequencing runs, lanes, or flowcells.
-
-## Hash File (Optional): `config/reheader.tsv` 
-
-The `reheader.tsv` file contains a mapping between the LIMS (Laboratory Information Management System) identifiers and the client identifiers for each sample. This mapping is used to update or reheader the sample names in the workflow.
-
-The file has 2 tab-separated columns:
-
-* `LIMS`: The identifier used by the LIMS system for a sample. This identifier is often used for internal tracking and management purposes.
-* `Client`: The identifier used by the client for the same sample. This name will replace the LIMS identifier at the end of the workflow, for delivering results to the client.
-
-### Example of `config/reheader.tsv`:
+| Column | Description |
+| --- | --- |
+| `sample` | Unique internal sample identifier. |
+| `units` | Comma-separated list of the corresponding unit identifiers from the units table. |
 
 ```tsv
-LIMS              Client
-SampleA           C1234
-SampleB           C5678
-SampleC           C91011
+sample	units
+SampleA	Flowcell1.L001.SampleA,Flowcell3.L000.SampleA
+SampleB	Flowcell2.L002.SampleB
+SampleC	Flowcell4.L001.SampleC
 ```
 
-In the example:
-- The sample with LIMS identifier **`SampleA`** is associated with client identifier **`C1234`**.
-- The sample with LIMS identifier **`SampleB`** is associated with client identifier **`C5678`**.
-- The sample with LIMS identifier **`SampleC`** is associated with client identifier **`C91011`**.
+SampleA has two technical units, whereas SampleB and SampleC each have one.
+The values in the `sample` column must match those in the units table
+and the LIMS column of the reheader table. Use non-empty, unique identifiers,
+preferably alphanumeric names with no whitespace or path separators.
+
+## 4. Units table: units.tsv
+
+Each row links an input BAM file to a sample and a sequencing unit.
+Multiple rows can share the same sample identifier; ASTRA merges their BAM
+files into one sample-level BAM and indexes the result.
+
+| Column | Description |
+| --- | --- |
+| `sample` | Sample identifier as defined in the samples table. |
+| `unit` | Unique technical unit identifier. |
+| `bam` | Absolute path to a pre-aligned, coordinate-sorted input BAM file. |
+
+```tsv
+sample	unit	bam
+SampleA	Flowcell1.L001.SampleA	/abs_path/to/data/Flowcell1.L001.SampleA.bam
+SampleB	Flowcell2.L002.SampleB	/abs_path/to/data/Flowcell2.L002.SampleB.bam
+SampleA	Flowcell3.L000.SampleA	/abs_path/to/data/Flowcell3.L000.SampleA.bam
+SampleC	Flowcell4.L001.SampleC	/abs_path/to/data/Flowcell4.L001.SampleC.bam
+```
+
+The example identifier convention is `flowcell.lane.sample`. The lane
+`L000` may be used for an unknown or combined lane; ASTRA does not
+require this naming convention.
+
+Use the exact header `bam`, not `bam_path`. The current preprocessing
+rule selects BAM files through the `sample` column in the units table.
+Keep the unit list in the samples table consistent with those rows.
+Separate input BAI and MD5 columns are not required by the current
+configuration; ASTRA creates the index for the merged BAM.
+
+## 5. Reheader table: reheader.tsv
+
+ASTRA requires an identifier mapping for delivery. It is not optional
+in the current workflow.
+
+| Column | Description |
+| --- | --- |
+| `LIMS` | Original internal sample identifier from the samples table. |
+| `Client` | Identifier used for the delivered files. |
+
+```tsv
+LIMS	Client
+SampleA	C1234
+SampleB	C5678
+SampleC	C91011
+```
+
+Provide one mapping per sample and use unique client identifiers. If no
+identifier conversion is required, use the same sample name in both
+columns (for example, `SampleA` mapped to `SampleA`).
+
+The final outputs are organized under
+`results/delivery/<Client>/` in the run directory. The mapping is used
+for delivered BAM/VCF headers and file names, annotated TSV files and
+metrics delivery, as implemented by the workflow rules.
+
+## 6. Run directories and configuration archiving
+
+The source workflow is separate from the analysis directory. ASTRA no longer
+uses the legacy YAML settings `paths.workdir` and `paths.results_dir`.
+Choose the run directory with the Makefile parameter `w`.
+
+To use the configuration templates in this repository after editing them:
+
+```bash
+make dry-run w=analysis
+make run w=analysis p="--cores 16"
+```
+
+The simple run name `analysis` resolves to `runs/analysis/` relative
+to the ASTRA repository. An explicit run path is also supported.
+
+For project-specific configuration, place the four configuration files
+together in a directory named `config/`:
+
+```text
+/path/to/project/
+└── config/
+    ├── config.yaml
+    ├── samples.tsv
+    ├── units.tsv
+    └── reheader.tsv
+```
+
+From the ASTRA repository, run:
+
+```bash
+make dry-run w=/path/to/project/run1 c=/path/to/project/config/config.yaml
+make run w=/path/to/project/run1 p="--cores 16"
+```
+
+On initialization, the launcher copies the selected configuration directory
+and YAML to the run's `config/` directory. When `c` points to a YAML
+outside a directory named `config/`, the launcher instead copies the
+repository's configuration directory together with the selected YAML.
+Use the recommended directory layout above to archive the matching tables.
+
+A dry-run also initializes and archives the configuration of a new run.
+Subsequent executions reuse the archived YAML and tables. If the
+configuration changes, start a new run directory. The same run directory
+must be retained for workflow resumption and report generation.
+
+Results, logs, benchmarks, temporary files and Snakemake metadata are
+stored under the run directory. On an HPC system, all inputs, references,
+workflow files, software environments and the run directory must be
+accessible from the execution nodes.
+
+For installation, launcher options, cluster execution, HTML reporting and
+RO-Crate provenance, see the [main ASTRA README](../README.md).

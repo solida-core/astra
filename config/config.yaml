@@ -1,16 +1,18 @@
+# Input tables (paths relative to the run directory, or absolute paths).
 samples: config/samples.tsv
 units: config/units.tsv
 reheader: config/reheader.tsv
 
+# Reference resources (use absolute paths for external resources).
 resources:
   reference: "/path/to/reference/reference_genome.fasta"
   regions: "/path/to/reference/regions.bed"
 
 params:
   deepVariant:
-    model_type: "WES"  # options [WGS,WES,PACBIO,ONT_R104,HYBRID_PACBIO_ILLUMINA]
+    model_type: "WES"  # WGS, WES, PACBIO, ONT_R104, HYBRID_PACBIO_ILLUMINA
 
   vep:
     resources: "/path/to/vep_resources"
-    reference_version: "hg19" # options [hg19,hg38] or [GRCh37, GRCh38]
-    cache_version: "106"
+    reference_version: "hg19"  # hg19, hg38, GRCh37, GRCh38
+    cache_version: "109"  # Match the Ensembl VEP 109.3 environment.
