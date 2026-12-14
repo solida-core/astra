@@ -1,7 +1,7 @@
 # Input tables (paths relative to the run directory, or absolute paths).
 samples: config/samples.tsv
 units: config/units.tsv
-reheader: config/reheader.tsv
+reheader: config/reheader.tsv  # Optional: set to null or omit to skip delivery.
 
 # Reference resources (use absolute paths for external resources).
 resources:

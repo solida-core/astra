@@ -7,7 +7,6 @@ additionalProperties: false
 required:
   - samples
   - units
-  - reheader
   - resources
   - params
 
@@ -22,8 +21,10 @@ properties:
     description: "Path to the units TSV file"
 
   reheader:
-    type: string
-    description: "Path to the reheader TSV file"
+    type: ["string", "null"]
+    minLength: 1
+    pattern: "\\S"
+    description: "Optional path to the reheader TSV file. Omit or set to null to disable delivery."
 
   resources:
     type: object

@@ -33,7 +33,8 @@ environments and the DeepVariant Apptainer image when needed.
 ## Prepare and execute an analysis
 
 Edit the [configuration files](../config/README.md) to specify the samples,
-sequencing units, reference resources and delivery identifiers. Input BAM
+sequencing units, reference resources and optional delivery identifiers.
+Set `reheader: null` or omit the key to skip the delivery stage. Input BAM
 files and the required genome and annotation resources must already be
 available.
 
@@ -111,7 +112,7 @@ a rule-level schematic without sample identifiers.
 
 ## Reporting
 
-After a successful run:
+After a successful run, with or without delivery:
 
 ```bash
 make report w=analysis
@@ -126,6 +127,19 @@ include large and potentially sensitive datasets.
 
 See the [main README](../README.md#reporting-and-provenance) for the current
 RO-Crate implementation, validation status and reporting considerations.
+
+## Test optional delivery
+
+With the ASTRA management environment active, execute the regression tests
+from the repository root:
+
+```bash
+python tests/test_optional_delivery.py
+```
+
+The tests use synthetic input placeholders and Snakemake dry-runs to verify
+both delivery modes and reject invalid reheader configurations. They do
+not execute any bioinformatics tools.
 
 ## Additional options
 

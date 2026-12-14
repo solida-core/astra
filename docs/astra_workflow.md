@@ -2,7 +2,7 @@
 
 **ASTRA** (Advanced Snakemake Pipeline for Thorough Variant Analysis)
 processes pre-aligned BAM files to call and annotate small genomic variants,
-collect hybrid-selection metrics and prepare sample-level deliverables.
+collect hybrid-selection metrics and optionally prepare sample-level deliverables.
 
 The workflow is particularly suited to targeted sequencing and whole-exome
 sequencing (WES). DeepVariant is a germline small-variant caller; running
@@ -13,7 +13,9 @@ somatic. ASTRA does not include tumor-normal somatic classification.
 
 ![ASTRA rule-level dependency graph](images/astra.png)
 
-This schematic summarizes the dependencies between Snakemake rules.
+This schematic summarizes the dependencies between Snakemake rules with
+optional delivery enabled. When no reheader path is configured, all four
+`delivery_*` rules and their dependencies to `all` are absent from the DAG.
 Sample-level jobs are represented once, without sample or client
 identifiers. The BED-to-interval-list conversion is shared by the metrics
 jobs. The sample-specific calling and metrics branches can proceed
@@ -60,9 +62,9 @@ workflow uses VEP 109.3 with a matching local release 109 cache in offline
 mode. Annotation resources must use the same genome assembly as the
 reference and BAM files.
 
-### 5. Delivery
+### 5. Delivery (optional)
 
-The delivery rules prepare final sample-level files using the mapping
+When a reheader path is configured, the delivery rules prepare final sample-level files using the mapping
 provided in the reheader table. They update BAM read-group sample
 identifiers and VCF headers, prepare the annotated TSV and metrics file,
 and produce BAM and compressed VCF indexes.
@@ -74,9 +76,12 @@ and produce BAM and compressed VCF indexes.
 | `delivery_annotation` | Compressed annotated VCF and TBI, and annotated TSV. |
 | `delivery_metrics` | Hybrid-selection metrics. |
 
-The `all` rule requests the preprocessing, calling, metrics, annotation
-and delivery targets. Some intermediate outputs therefore remain explicit
-workflow targets as well as being inputs to the delivery rules.
+The `all` rule always requests the preprocessing, calling, metrics and
+annotation targets, and requests delivery targets only when enabled.
+To skip delivery, set `reheader: null` or omit the key. This preserves the
+original analysis outputs and identifiers. In that case, the delivery-specific
+TBI files, compressed annotated VCF and client-level output directory
+are not produced.
 
 ## Output organization
 
@@ -88,7 +93,7 @@ All output paths are relative to the selected run directory.
 | `results/metrics/` | Interval list and hybrid-selection metrics. |
 | `results/calling/` | Variant calls in compressed VCF format and DeepVariant intermediates. |
 | `results/annotation/` | Annotated VCF and TSV files. |
-| `results/delivery/<client>/` | Final files organized by client identifier. |
+| `results/delivery/<client>/` | Optional final files organized by client identifier. |
 | `logs/` | Rule-specific logs. |
 | `benchmarks/` | Rule-specific execution measurements. |
 

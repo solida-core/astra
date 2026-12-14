@@ -18,7 +18,13 @@ validate(config, schema="../schemas/config.schema.yaml")
 ###############################################
 samples = pd.read_csv(config.get("samples"), sep='\t')
 units = pd.read_csv(config.get("units"), sep='\t')
-reheader = pd.read_csv(config.get("reheader"), sep='\t')
+# A missing or null reheader disables the optional delivery stage.
+REHEADER_ENABLED = config.get("reheader") is not None
+reheader = None
+if REHEADER_ENABLED:
+    reheader = pd.read_csv(config["reheader"], sep='\t')
+    if not {"LIMS", "Client"}.issubset(reheader.columns) or reheader.empty:
+        raise ValueError("The reheader table must contain LIMS and Client columns and at least one mapping.")
 
 
 ###############################################

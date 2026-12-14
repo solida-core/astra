@@ -1,6 +1,7 @@
 # ASTRA configuration
 
-ASTRA uses a YAML configuration file and three tab-separated input tables.
+ASTRA uses a YAML configuration file, two required tab-separated input
+tables and an optional reheader table for client-level delivery.
 The files in this directory are illustrative templates: replace the example
 sample identifiers, BAM paths and reference resources with your own data
 before running the workflow.
@@ -12,11 +13,12 @@ before running the workflow.
 | [config.yaml](config.yaml) | Input table paths, reference resources and tool parameters. |
 | [samples.tsv](samples.tsv) | Samples to process and their associated sequencing units. |
 | [units.tsv](units.tsv) | Input BAM files and their sample/unit identifiers. |
-| [reheader.tsv](reheader.tsv) | Mapping from internal sample identifiers to client identifiers. |
+| [reheader.tsv](reheader.tsv) (optional) | Mapping from internal sample identifiers to client identifiers. |
 
-All four files are required for a standard ASTRA execution. The three TSV
-files must have the specified headers, actual tab separators and at least
-one data row. Do not insert inline comments into the TSV files.
+`config.yaml`, `samples.tsv` and `units.tsv` are required. The reheader
+table is required only if its path is configured. All supplied TSV files
+must have the specified headers, actual tab separators and at least one
+data row. Do not insert inline comments into the TSV files.
 
 ## 2. Main configuration: config.yaml
 
@@ -41,13 +43,14 @@ params:
 
 The configuration is validated against
 [config.schema.yaml](../workflow/schemas/config.schema.yaml).
-All keys shown above are required by the current schema.
+All keys shown above except `reheader` are required by the current schema.
 
 ### Input table paths
 
 - `samples`: path to the sample table.
 - `units`: path to the sequencing-unit table.
-- `reheader`: path to the identifier mapping table.
+- `reheader` (optional): path to the identifier mapping table. Omit the key or
+  set it to YAML `null` to skip delivery. A configured path must not be empty.
 
 Use paths relative to the **run directory**, such as `config/samples.tsv`,
 or absolute paths to external files. Files referenced through external
@@ -113,7 +116,8 @@ SampleC	Flowcell4.L001.SampleC
 
 SampleA has two technical units, whereas SampleB and SampleC each have one.
 The values in the `sample` column must match those in the units table
-and the LIMS column of the reheader table. Use non-empty, unique identifiers,
+and, when delivery is enabled, the LIMS column of the reheader table.
+Use non-empty, unique identifiers,
 preferably alphanumeric names with no whitespace or path separators.
 
 ## 4. Units table: units.tsv
@@ -146,10 +150,23 @@ Keep the unit list in the samples table consistent with those rows.
 Separate input BAI and MD5 columns are not required by the current
 configuration; ASTRA creates the index for the merged BAM.
 
-## 5. Reheader table: reheader.tsv
+## 5. Reheader table: reheader.tsv (optional)
 
-ASTRA requires an identifier mapping for delivery. It is not optional
-in the current workflow.
+When enabled, delivery requires a mapping from original sample identifiers
+to client identifiers. To disable the delivery stage entirely, set:
+
+```yaml
+reheader: null
+```
+
+Alternatively, omit the key. No reheader TSV is needed in this mode.
+The analysis results retain the original sample identifiers and remain in
+`results/reads/`, `results/metrics/`, `results/calling/`, and
+`results/annotation/`. Delivery-specific VCF indexes, the compressed
+annotated VCF and the client-level output directory are not produced.
+The native HTML report and RO-Crate can still be requested.
+
+When a reheader path is supplied, use the following table format:
 
 | Column | Description |
 | --- | --- |
@@ -163,8 +180,8 @@ SampleB	C5678
 SampleC	C91011
 ```
 
-Provide one mapping per sample and use unique client identifiers. If no
-identifier conversion is required, use the same sample name in both
+Provide one mapping per sample and use unique client identifiers. If
+delivery is needed without renaming, use the same sample name in both
 columns (for example, `SampleA` mapped to `SampleA`).
 
 The final outputs are organized under
@@ -188,8 +205,8 @@ make run w=analysis p="--cores 16"
 The simple run name `analysis` resolves to `runs/analysis/` relative
 to the ASTRA repository. An explicit run path is also supported.
 
-For project-specific configuration, place the four configuration files
-together in a directory named `config/`:
+For project-specific configuration, place the required files and, if used,
+the optional reheader table together in a directory named `config/`:
 
 ```text
 /path/to/project/
@@ -197,7 +214,7 @@ together in a directory named `config/`:
     ├── config.yaml
     ├── samples.tsv
     ├── units.tsv
-    └── reheader.tsv
+    └── reheader.tsv  # optional
 ```
 
 From the ASTRA repository, run:

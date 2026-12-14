@@ -43,6 +43,8 @@ def annotation_targets():
 
 
 def delivery_targets():
+    if not REHEADER_ENABLED:
+        return []
     return [
         expand(
             resolve_results_filepath("delivery", "{client}/{client}.bam"),

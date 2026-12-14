@@ -13,7 +13,8 @@ include: "rules/preprocessing.smk"
 include: "rules/metrics.smk"
 include: "rules/calling.smk"
 include: "rules/annotation.smk"
-include: "rules/delivery.smk"
+if REHEADER_ENABLED:
+    include: "rules/delivery.smk"
 
 rule all:
     input:

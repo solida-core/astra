@@ -6,7 +6,7 @@
 **ASTRA** (Advanced Snakemake Pipeline for Thorough Variant Analysis) is a
 Snakemake workflow for variant calling and annotation from pre-aligned BAM files,
 with support for merging sequencing units, collecting hybrid-selection metrics,
-and preparing sample-level deliverables.
+and optionally preparing sample-level deliverables.
 
 ASTRA is part of the [solida-core](https://github.com/solida-core) collection
 of Snakemake workflows developed and maintained at [CRS4](https://www.crs4.it).
@@ -23,7 +23,7 @@ of Snakemake workflows developed and maintained at [CRS4](https://www.crs4.it).
 | Metrics | GATK / Picard | Convert target regions to an interval list and collect hybrid-selection metrics. |
 | Variant calling | [DeepVariant](https://github.com/google/deepvariant) | Call small variants using the selected sequencing model. |
 | Variant annotation | [Ensembl VEP](https://www.ensembl.org/info/docs/tools/vep/index.html) | Annotate variants in VCF and tabular formats using a local cache. |
-| Delivery | SAMtools, BCFtools, BGZIP, Tabix, rsync | Apply client sample identifiers and prepare indexed BAM and VCF files, annotations and metrics. |
+| Delivery (optional) | SAMtools, BCFtools, BGZIP, Tabix, rsync | Apply client sample identifiers and prepare indexed BAM and VCF files, annotations and metrics. |
 
 The workflow is particularly suited to targeted sequencing and whole-exome
 sequencing (WES). DeepVariant is a germline small-variant caller; running it on
@@ -72,22 +72,24 @@ it automatically. Manual activation is not required for the Makefile targets.
 
 ### 2. Configure an analysis
 
-Prepare the four configuration files under `config/`, or in a separate
-project-specific directory named `config/`.
+Prepare the YAML configuration and two required TSV files under `config/`,
+or in a separate project-specific directory named `config/`. Add the
+optional reheader table when client-level delivery is needed.
 
 | File | Purpose | Required columns |
 | --- | --- | --- |
 | `config.yaml` | Input table paths, reference resources and tool parameters | — |
 | `samples.tsv` | Samples and their associated sequencing units | `sample`, `units` |
 | `units.tsv` | Technical units and corresponding input BAM files | `sample`, `unit`, `bam` |
-| `reheader.tsv` | Mapping from internal (LIMS) to client identifiers | `LIMS`, `Client` |
+| `reheader.tsv` (optional) | Mapping from internal (LIMS) to client identifiers | `LIMS`, `Client` |
 
-All three TSV files are required by the launcher and must be non-empty,
-**tab-separated** files. Use the exact column names shown above, in particular
-`bam` (not `bam_path`). BAM paths should be absolute. If no renaming is
-needed, use the same identifier in both columns of `reheader.tsv`.
-Use unique sample, unit and client identifiers as appropriate; each sample
-must have its corresponding units and mapping.
+`samples.tsv` and `units.tsv` are always required. The optional
+`reheader.tsv` is required only when its path is configured. All supplied
+TSV files must be non-empty and **tab-separated**. Use the exact column
+names shown above, in particular `bam` (not `bam_path`). BAM paths should
+be absolute. Use unique sample and unit identifiers; when delivery is
+enabled, provide a unique client identifier for each sample. To deliver
+files without renaming, use the same identifier in both reheader columns.
 
 For example, for one sample with two sequencing units:
 
@@ -106,7 +108,7 @@ SampleA	Flowcell1.L001.SampleA	/path/to/data/sampleA.run1.bam
 SampleA	Flowcell2.L001.SampleA	/path/to/data/sampleA.run2.bam
 ```
 
-**`reheader.tsv`**
+**`reheader.tsv` (optional)**
 
 ```tsv
 LIMS	Client
@@ -132,6 +134,11 @@ params:
     reference_version: hg19
     cache_version: "109"
 ```
+
+To skip the entire delivery stage, set `reheader: null` or omit the
+`reheader` key. The workflow retains its preprocessing, metrics, calling and
+annotation outputs under the original sample identifiers. No mapping file
+is required. A non-null reheader path must point to a valid mapping table.
 
 The input BAM files should be coordinate-sorted and must be compatible with
 the specified reference genome.
@@ -213,7 +220,7 @@ runs/analysis/
 │   ├── metrics/             # hybrid-selection metrics
 │   ├── calling/             # DeepVariant variant calls
 │   ├── annotation/          # annotated VCF and TSV
-│   └── delivery/            # final client-level deliverables
+│   └── delivery/            # optional client-level deliverables
 ├── logs/                    # rule-specific logs
 ├── benchmarks/              # rule-specific execution measurements
 ├── tmp/                     # temporary files
@@ -234,8 +241,8 @@ configuration of a completed run. The old `paths.workdir` and
 
 ## Results
 
-Final deliverables are grouped by client identifier under
-`results/delivery/<client>/`.
+When delivery is enabled, final deliverables are grouped by client identifier
+under `results/delivery/<client>/`.
 
 | Output | Description |
 | --- | --- |
@@ -245,9 +252,16 @@ Final deliverables are grouped by client identifier under
 | `<client>.annotated.tsv` | Tabular variant annotations. |
 | `<client>.hsmetrics.dat` | Hybrid-selection metrics. |
 
+With delivery disabled, results remain in `results/reads/`,
+`results/metrics/`, `results/calling/` and `results/annotation/`. ASTRA
+still produces the merged BAM and BAI, DeepVariant VCF.gz, annotated VCF
+(uncompressed), annotated TSV and hybrid-selection metrics. Delivery-specific
+files, including the TBI indexes and compressed annotated VCF, are not
+generated by this mode.
+
 ## Reporting and provenance
 
-Generate reports after a successful workflow execution, using the same run
+Generate reports after a successful workflow execution in either mode, using the same run
 directory and archived configuration. Keep the workflow source, declared
 inputs and outputs, and the `.snakemake/` metadata available.
 
