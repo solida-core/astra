@@ -20,8 +20,7 @@ table is required; if sample names are to remain unchanged, map each LIMS
 identifier to itself.
 
 Input BAM paths should be absolute, and BAMs should be coordinate-sorted
-and aligned against the same reference. The current units table requires
-the column `bam`, not `bam_path`.
+and aligned against the same reference.
 
 The paths to the three tables are declared in the main configuration:
 
