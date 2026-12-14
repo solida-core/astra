@@ -1,40 +1,100 @@
-# ASTRA WORKFLOW
-**ASTRA** (Advanced Snakemake Pipeline for Thorough Variant Analysis) 
-is a pipeline designed for comprehensive variant calling and annotation from Next-Generation Sequencing (NGS) data.
+# ASTRA workflow
 
-______________________________
+**ASTRA** (Advanced Snakemake Pipeline for Thorough Variant Analysis)
+processes pre-aligned BAM files to call and annotate small genomic variants,
+collect hybrid-selection metrics and prepare sample-level deliverables.
 
+The workflow is particularly suited to targeted sequencing and whole-exome
+sequencing (WES). DeepVariant is a germline small-variant caller; running
+it on tumor-derived BAMs does not establish that the called variants are
+somatic. ASTRA does not include tumor-normal somatic classification.
 
+## Workflow graph
 
-**ASTRA** processes **BAM files** to perform variant calling and annotation. The workflow is designed for efficient and accurate analysis of Next-Generation Sequencing (NGS) data, and it includes the following key steps:
+![ASTRA rule-level dependency graph](images/astra.png)
 
-1. **BAM Merging**  
-   - If a sample has multiple BAM files (e.g., from different sequencing runs or lanes), these are merged into a single BAM file per sample. This step ensures that downstream analyses are performed on consolidated data.
+This schematic summarizes the dependencies between Snakemake rules.
+Sample-level jobs are represented once, without sample or client
+identifiers. The BED-to-interval-list conversion is shared by the metrics
+jobs. The sample-specific calling and metrics branches can proceed
+independently after BAM preprocessing. Solid arrows indicate data
+dependencies or final delivery targets; dashed arrows indicate intermediate
+outputs explicitly requested by the `all` rule.
 
-2. **Hybrid-Selection (HS) Metrics Collection**  
-   - This step computes metrics specific to hybrid-selection datasets, which are commonly used in targeted sequencing experiments such as exome sequencing.  
-   - The tool used is **GATK CollectHsMetrics**, which provides detailed statistics on target coverage, hybrid-selection efficiency, and potential biases in the sequencing data.
+The editable Graphviz source is provided in [astra.dot](images/astra.dot).
+For a job-level DAG of a particular run, see
+[workflow visualization](astra_snakemake.md#visualize-the-workflow).
 
-3. **Variant Calling**  
-   - The merged BAM files are processed for variant calling using **DeepVariant**, a deep learning-based variant caller.  
-   - **DeepVariant** is highly accurate and works across multiple sequencing platforms, detecting SNPs and indels with high sensitivity and specificity.  
-   - The workflow supports various DeepVariant model types, such as WGS, WES, PACBIO, ONT, and hybrid sequencing platforms, as specified in the configuration file.
+## Analysis steps
 
-4. **Variant Annotation**  
-   - Detected variants are annotated using **VEP (Variant Effect Predictor)**.  
-   - **VEP** integrates information from multiple genomic databases to predict the functional effects of variants, such as coding impact, regulatory region changes, and associated diseases.  
-   - The annotations include both functional insights and population frequency data, aiding downstream interpretation.
+### 1. BAM preprocessing
 
-5. **Results Generation**  
-   - For each sample, the workflow produces:  
-     - A **raw VCF file** containing the detected variants.  
-     - An **annotated VCF file** with detailed variant annotations.  
-     - A **tabular annotation file** for easier integration with other tools or reports.  
-     - A **metrics file** summarizing sequencing and variant quality metrics.
+The `preprocessing` rule uses SAMtools to merge the BAM files associated
+with a sample and index the merged BAM. The input BAMs must be aligned
+to the configured reference and should be coordinate-sorted. ASTRA does
+not perform read alignment or recalibration.
 
-This pipeline ensures comprehensive and streamlined processing of NGS data, making it suitable for both research and clinical applications.
+### 2. Hybrid-selection metrics
 
-A complete view of the analysis workflow is provided by the pipeline's [graph](images/astra.png).
+The `BedToIntervalList` rule converts the target BED into a Picard interval
+list using the reference. For each merged BAM, `CollectHsMetrics` then
+computes hybrid-selection metrics with GATK/Picard. These characterize
+target coverage and capture efficiency.
 
+### 3. Variant calling
 
+The `call_variants` rule uses
+[DeepVariant](https://github.com/google/deepvariant) to call small variants
+within the configured genomic regions. It uses the sequencing model
+specified in the YAML configuration. The number of shards is derived from
+the rule's allocated threads.
 
+DeepVariant 1.6.1 runs inside an Apptainer container.
+
+### 4. Variant annotation
+
+[Ensembl VEP](https://www.ensembl.org/info/docs/tools/vep/index.html)
+annotates the called variants through two independent rules:
+`vep2vcf` for VCF format and `vep2tsv` for tabular format. The current
+workflow uses VEP 109.3 with a matching local release 109 cache in offline
+mode. Annotation resources must use the same genome assembly as the
+reference and BAM files.
+
+### 5. Delivery
+
+The delivery rules prepare final sample-level files using the mapping
+provided in the reheader table. They update BAM read-group sample
+identifiers and VCF headers, prepare the annotated TSV and metrics file,
+and produce BAM and compressed VCF indexes.
+
+| Rule | Deliverables |
+| --- | --- |
+| `delivery_bam` | BAM and BAI. |
+| `delivery_calling` | Compressed variant-call VCF and TBI. |
+| `delivery_annotation` | Compressed annotated VCF and TBI, and annotated TSV. |
+| `delivery_metrics` | Hybrid-selection metrics. |
+
+The `all` rule requests the preprocessing, calling, metrics, annotation
+and delivery targets. Some intermediate outputs therefore remain explicit
+workflow targets as well as being inputs to the delivery rules.
+
+## Output organization
+
+All output paths are relative to the selected run directory.
+
+| Directory | Contents |
+| --- | --- |
+| `results/reads/` | Merged BAM files and indexes. |
+| `results/metrics/` | Interval list and hybrid-selection metrics. |
+| `results/calling/` | Variant calls in compressed VCF format and DeepVariant intermediates. |
+| `results/annotation/` | Annotated VCF and TSV files. |
+| `results/delivery/<client>/` | Final files organized by client identifier. |
+| `logs/` | Rule-specific logs. |
+| `benchmarks/` | Rule-specific execution measurements. |
+
+ASTRA also supports a native Snakemake HTML report and RO-Crate
+provenance reports. Reporting instructions and the implementation status
+are described in the [main README](../README.md#reporting-and-provenance).
+
+See also [user files](user_files.md), [reference files](reference_files.md)
+and [pipeline usage](pipeline_usage.md).

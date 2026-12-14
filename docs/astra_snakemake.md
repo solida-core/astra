@@ -1,54 +1,139 @@
-# ASTRA
-**ASTRA** (Advanced Snakemake Pipeline for Thorough Variant Analysis) 
-is a pipeline designed for comprehensive variant calling and annotation from Next-Generation Sequencing (NGS) data.
-_______________
+# Running ASTRA with Snakemake
 
+ASTRA uses Snakemake to build the execution plan, resolve rule dependencies
+and manage software environments. The recommended entry point is the
+Makefile, which invokes the ASTRA launcher (`run.astra.sh`).
 
-## Requirements
-ASTRA pipeline contains the instruction to automatically download and install all required dependecies. 
-The only required software is asked to install is [Conda](https://docs.conda.io/en/latest/miniconda.html).
- 
-## Usage
-#### Preliminary Steps
-For pipeline manual execution, just clone the git repository:
-```bash
-git clone https://github.com/solida-core/astra
-```
-The `astra/` folder contains all files required for pipeline execution, apart data-related files that the user have to include in the folder.
+## Installation
 
-As mentioned above, Snakemake will manage all pipeline requirements, but we need to work in a virtual environment in which is installed Snakemake. 
-The instructions are included in the `environment.yaml` file.
+The development branch uses Snakemake 9.27.2 and Python 3.12. Install Conda,
+GNU Make and Git on a Linux system; Apptainer must be usable on the
+execution nodes. The management environment is defined in
+[environment.yaml](../environment.yaml), and rule-specific environments
+are defined in [workflow/envs/](../workflow/envs/).
 
-* ##### Create the project virtual environment:
-```bash
-conda env create --name my_environment_name --file environment.yaml
-```
-* ##### Activate the project virtual environment:
-```bash
-source activate my_environment_name
-```
-#### Run Snakemake
+From the repository directory, after cloning the development branch:
 
-Now that the virtual environment is created and activated, it is possible to execute the pipeline.
-Starting from final output indicated in the `rule_all` section 
-of the [Snakefile](https://github.com/solida-core/docs/blob/master/pipeline_structure.md#snakefile), 
-Snakemake will check for rules and input required for producing those files.
-In this way, it is possible to perform a test-check called `dryrun`:
 ```bash
-snakemake --snakefile Snakefile --configfile my_config.yaml --dryrun -d my_analysis_folder
-```
-The process will display, in absence of errors, all steps that need to be executed to obtain output indicated in the Snakefile's rule_all and the number of each rule execution repeat based on the number of samples.
-
-The built graph can also be plotted with the following command:
-```bash
-snakemake --configfile my_config.yaml --dag | dot -Tpng > my_graph.png
-```
-Finally, the **execution of the pipeline** can be launched with the command:
-```bash
-snakemake --snakefile Snakefile --configfile my_config.yaml -d my_analysis_folder
-```
-For further [Snakemake options](https://snakemake.readthedocs.io/en/stable/api_reference/snakemake.html) type:
-```bash
-snakemake --help
+git clone --branch dev https://github.com/solida-core/astra.git
+cd astra
+make install
 ```
 
+For a custom environment location:
+
+```bash
+make install prefix=/path/to/envs/astra
+```
+
+The launcher automatically activates the installed environment using the
+path stored in `.astra_envpath`. Snakemake manages the additional Conda
+environments and the DeepVariant Apptainer image when needed.
+
+## Prepare and execute an analysis
+
+Edit the [configuration files](../config/README.md) to specify the samples,
+sequencing units, reference resources and delivery identifiers. Input BAM
+files and the required genome and annotation resources must already be
+available.
+
+From the repository root:
+
+```bash
+make dry-run w=analysis
+make run w=analysis p="--cores 16"
+```
+
+The dry-run builds the directed acyclic graph (DAG), checks dependencies,
+and lists the jobs required to produce the outputs selected by the
+`all` rule. It does not execute workflow jobs. On the first invocation,
+it also creates the run directory and archives the configuration.
+
+A named run such as `analysis` is stored under `runs/analysis/`. For a
+project-specific configuration and explicit run directory:
+
+```bash
+make dry-run w=/path/to/project/run1 c=/path/to/project/config/config.yaml
+make run w=/path/to/project/run1 p="--cores 16"
+```
+
+Subsequent executions reuse the archived configuration. The launcher
+enables both Conda and Apptainer and resolves the required bind paths.
+
+## Cluster execution
+
+Use a Snakemake 9-compatible profile to select a cluster executor and
+configure its resources:
+
+```bash
+make dry-run w=analysis P=/path/to/profile
+make run w=analysis P=/path/to/profile
+```
+
+Ensure that resources requested from the scheduler match the threads used
+by the workflow rules. All execution nodes must be able to access the
+workflow, input data, reference resources, environment and run directory.
+The supplied environment includes the DRMAA executor plugin for compatible
+schedulers. Other executors can be installed as required.
+
+## Visualize the workflow
+
+See the [rule-level dependency diagram](astra_workflow.md#workflow-graph)
+for an overview of ASTRA. Snakemake can also generate a DAG for the
+actual samples and target files in a configured run. Graphviz must be
+installed separately to render the DOT representation.
+
+After initializing the run with `make dry-run w=analysis`, execute these
+commands from the ASTRA repository root:
+
+```bash
+ASTRA_DIR="$(pwd -P)"
+conda activate "$(cat "$ASTRA_DIR/.astra_envpath")"
+
+(
+  cd "$ASTRA_DIR/runs/analysis"
+  snakemake \
+    --snakefile "$ASTRA_DIR/workflow/Snakefile" \
+    --configfile config/config.yaml \
+    --cores 1 --forceall --dag dot | dot -Tpng > astra-dag.png
+)
+```
+
+Use the actual run directory instead of `runs/analysis` for an external
+run. The parameter `--forceall` displays the complete job graph, including
+jobs for which outputs already exist; it does not execute the jobs in
+this visualization command. To generate a compact rule-level graph,
+replace `--dag dot` with `--rulegraph dot`.
+
+The job-level DAG can contain sample or client identifiers. Review it
+before sharing it publicly. The diagram included in this repository is
+a rule-level schematic without sample identifiers.
+
+## Reporting
+
+After a successful run:
+
+```bash
+make report w=analysis
+make rocrate w=analysis
+```
+
+The HTML report and metadata-only RO-Crate are generated inside the run
+directory. To request a complete RO-Crate archive, use
+`make rocrate-full w=analysis`. Preserve the archived configuration,
+workflow metadata and files needed by the report. Complete packaging can
+include large and potentially sensitive datasets.
+
+See the [main README](../README.md#reporting-and-provenance) for the current
+RO-Crate implementation, validation status and reporting considerations.
+
+## Additional options
+
+```bash
+make help
+./run.astra.sh -h
+```
+
+For additional Snakemake options, activate the management environment and
+use `snakemake --help` or the
+[Snakemake command-line documentation](https://snakemake.readthedocs.io/en/v9.27.0/executing/cli.html).
